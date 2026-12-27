@@ -1,0 +1,222 @@
+export struct Reading { label: string, detail: string, percent: float }
+export struct Meter { name: string, number: string, caption: string, info: string, sub: string, level: float }
+export component Label inherits Text {
+    color: #f6f5f4;
+    font-size: 15px;
+    vertical-alignment: center;
+    overflow: elide; min-width: 0px;
+}
+export component Muted inherits Label { color: #a6a5a8; font-size: 14px; }
+export component Panel inherits Rectangle {
+    background: #0e0e0f;
+    border-width: 1px;
+    border-color: #2b2b2d;
+    border-radius: 18px;
+}
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <image> glyph;
+    in property <bool> selected;
+    in property <bool> plain;
+    in property <bool> enabled: true;
+    in property <bool> centered;
+    in property <bool> external;
+    callback pressed;
+    min-height: 40px;
+    horizontal-stretch: 1;
+    border-radius: 11px;
+    border-width: 1px;
+    opacity: enabled ? 1.0 : 0.72;
+    border-color: focus.has-focus || (mouse.has-hover && enabled) ? #ff794c : selected ? #8d492e : plain ? transparent : #2b2b2d;
+    background: selected ? (plain ? #222224 : #281b16) : mouse.has-hover && enabled ? #1c1c1e : plain ? transparent : #121213;
+    if selected && plain: Rectangle { x: 0; y: 12px; height: parent.height - 24px; width: 3px; border-radius: 1.5px; background: #ff794c; }
+    if glyph.width > 0: Image { source: root.glyph; x: root.label == "" ? (parent.width - self.width)/2 : 16px; width: 22px; height: 22px; }
+    if external: Path {
+        x: parent.width - 31px; y: 17px; width: 13px; height: 13px;
+        stroke: mouse.has-hover ? #ff996e : #b2b2b5; stroke-width: 1.5px;
+        viewbox-width: 14; viewbox-height: 14; commands: "M2 12L12 2 M3 2H12V11";
+    }
+    VerticalLayout {
+        padding-left: root.centered ? 6px : root.glyph.width > 0 ? 53px : 14px; padding-right: root.external ? 38px : 6px;
+        alignment: center; spacing: 2px;
+        Label { text: root.label; color: root.selected && !root.plain ? #ff996e : (root.plain && !root.selected ? #b7b6ba : #f6f5f4);
+            horizontal-alignment: root.centered ? center : left; height: 21px; font-weight: 550; }
+        if root.hint != "": Muted { text: root.hint; height: 18px; font-size: 13px; horizontal-alignment: root.centered ? center : left; }
+    }
+    accessible-role: button;
+    accessible-label: label + " " + hint;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) {root.pressed();} }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.pressed(); return accept; }
+            return reject;
+        }
+    }
+    mouse := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => {focus.focus(); root.pressed();} }
+}
+export component Gauge inherits Rectangle {
+    in property <Meter> data;
+    property <length> radius: min((self.width - 6px)/2,self.height - 34px);
+    property <length> base: (self.height + radius)/2 - 6px;
+    if data.level >= 0: Rectangle {
+        x: (parent.width - self.width) / 2; width: parent.radius * 2; y: parent.base - self.height * 0.48; height: parent.radius;
+        background: @radial-gradient(circle, #bd462734 0%, #a52e1b00 70%);
+    }
+    for index in 41: Path {
+        property <angle> theta: 180deg * index / 40;
+        x: root.width/2 - root.radius - 3px; y: root.base - root.radius - 3px;
+        width: root.radius * 2 + 6px; height: root.radius + 6px;
+        viewbox-width: 246; viewbox-height: 126; stroke-width: 3px;
+        stroke: root.data.level > 0 && index * 2.5 <= root.data.level ? rgb(255 - index * 0.35,130 - index * 1.9,73 - index * 0.525) : #303034;
+        MoveTo { x: 123 - 88*cos(theta); y: 123 - 88*sin(theta); }
+        LineTo { x: 123 - 120*cos(theta); y: 123 - 120*sin(theta); }
+    }
+    Label { x: 0; y: root.base - min(52px,root.radius * 0.45); width: root.width; height: min(46px, root.radius * 0.4); horizontal-alignment: center;
+        font-size: min(40px,root.radius * 0.32); font-weight: 650; text: root.data.number; }
+    Muted { y: root.base - 3px; height: 22px; width: root.width; horizontal-alignment: center; text: root.data.caption; font-size: root.radius < 100px ? 12px : 14px; }
+}
+export component Card inherits Panel {
+    in property <string> title;
+    in property <image> glyph;
+    in property <Meter> data;
+    callback open;
+    in property <string> status;
+    horizontal-stretch: 1; vertical-stretch: 1;
+    min-height: 190px; clip: true;
+    border-color: area.has-hover || keys.has-focus ? #995338 : #2b2b2d;
+    private property <bool> small: root.width < 492px;
+    private property <length> pad: small ? 15px : 19px;
+    Rectangle { x: root.pad; y: 17px; width: 42px; height: 42px; border-radius: 11px; background: #1b1b1e;
+        Image { source: root.glyph; width: 23px; height: 23px; }
+    }
+    Path { x: parent.width - 34px; y: 20px; width: 13px; height: 13px; stroke: #b2b2b5; stroke-width: 1.5px; viewbox-width: 14; viewbox-height: 14; commands: "M2 12L12 2 M3 2H12V11"; }
+    VerticalLayout {
+        x: root.small ? 69px : root.pad; y: root.small ? 14px : 69px;
+        width: root.small ? root.width - 112px : root.width - dial.width - 42px; height: 48px;
+        Label { text: root.title; font-size: root.small ? 18px : 20px; height: 26px; font-weight: 600; }
+        Muted { text: root.data.name; height: 22px; font-size: root.small ? 13px : 14px; }
+    }
+    VerticalLayout {
+        x: root.pad; width: root.width - dial.width - root.pad - 17px;
+        y: root.height - 61px; height: 42px;
+        Label { text: root.data.info; height: 21px; font-size: root.small ? 13px : 14px; }
+        Muted { text: root.data.sub; height: 21px; font-size: root.small ? 13px : 14px; }
+    }
+    if root.status != "": Label {
+        x: root.pad; y: root.height - 91px; height: 22px; text: root.status;
+        font-size: 13px; color: #ff935e;
+    }
+    dial := Gauge {
+        width: root.small ? min(root.width * 0.555,root.width - 165px) : min(root.width * 0.555, 330px);
+        x: parent.width - self.width - root.pad; y: root.small ? 60px : 20px;
+        height: parent.height - self.y - 9px; data: root.data;
+    }
+    keys := FocusScope {
+        key-pressed(e) => { if (e.text == Key.Return) { root.open(); return accept; } return reject; }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => {root.open();} }
+}
+export component History inherits Panel {
+    in property <[float]> samples;
+    in property <string> heading;
+    height: 144px;
+    Label { x: 20px; y: 11px; text: root.heading; height: 24px; width: parent.width - 160px; font-size: 15px; }
+    Muted { x: parent.width - 140px; y: 11px; height: 24px; text: "Last 60 samples"; }
+    Rectangle {
+        x: 20px; y: 48px; width: parent.width - 40px; height: parent.height - 66px;
+        for i in 3: Rectangle { width: parent.width; height: 1px; y: i * parent.height/2; background: #272729; }
+        for v[i] in root.samples: Rectangle {
+            x: (60 - root.samples.length + i)*parent.width/60; width: parent.width/60 - 3px;
+            y: parent.height - self.height; height: v < 0 ? 0px : max(2px,parent.height*min(v,100)/100);
+            border-radius: 2px; background: @linear-gradient(180deg, #ff804a, #d83b2c80);
+        }
+        if root.samples.length == 0: Muted { text: "Waiting for samples"; horizontal-alignment: center; }
+    }
+}
+export component DataTable inherits Panel {
+    in property <[Reading]> rows;
+    in property <string> empty: "No readings available";
+    height: max(82px,rows.length*42px + 24px);
+    if rows.length == 0: Muted { text: root.empty; horizontal-alignment: center; }
+    for entry[i] in rows: Rectangle {
+        x: 20px; y: 12px + 42px*i; width: parent.width - 40px; height: 42px;
+        if i > 0: Rectangle { y: 0; height: 1px; background: #232325; }
+        Muted { width: min(350px, parent.width * 0.40); x: 0; text: entry.label; }
+        if entry.percent >= 0: Rectangle { x: parent.width * 0.42; width: parent.width * 0.34; height: 6px; border-radius: 3px; background: #29292c;
+            Rectangle { x: 0; width: parent.width * min(entry.percent,100)/100; border-radius: 3px; background: #ff7748; }
+        }
+        Label { x: entry.percent >= 0 ? parent.width * 0.78 : min(360px, parent.width * 0.41); width: parent.width - self.x;
+            horizontal-alignment: right; text: entry.detail; font-size: 14px; }
+    }
+}
+
+export struct Group { title: string, items: [Reading] }
+export struct ThreadRow {
+    name: string, percent: float, load: string, frequency: string,
+    temperature: string, low: string, high: string
+}
+
+export component Stats inherits HorizontalLayout {
+    in property <[Reading]> items;
+    height: 89px; spacing: 12px;
+    for entry in root.items: Panel {
+        horizontal-stretch: 1;
+        Muted { x: 15px; y: 12px; width: parent.width - 30px; height: 20px; text: entry.label; font-size: 13px; }
+        Label { x: 15px; y: 34px; height: 37px; width: parent.width - 30px; text: entry.detail;
+            font-weight: 600; font-size: parent.width < 200px ? 21px : 25px; }
+        if entry.percent >= 0: Rectangle {
+            x: 15px; y: parent.height - 14px; width: parent.width - 30px; height: 3px; border-radius: 2px; background: #29292d;
+            Rectangle { x: 0; width: parent.width*min(100,entry.percent)/100; border-radius: 2px; background: @linear-gradient(90deg,#ff8e58,#f05c35); }
+        }
+    }
+}
+
+export component InventoryGroup inherits Panel {
+    in property <Group> group;
+    height: 51px + group.items.length * 36px;
+    Label { x: 18px; y: 11px; height: 24px; font-weight: 600; font-size: 16px; color: #ff9868; text: root.group.title; }
+    for entry[index] in group.items: Rectangle {
+        x: 18px; y: 41px + index * 36px; height: 36px; width: parent.width - 36px;
+        Rectangle { y: 0; height: 1px; background: #252527; }
+        Muted { x: 0; width: parent.width * 0.27; text: entry.label; }
+        Label { x: parent.width * 0.28; width: parent.width * 0.72; text: entry.detail; horizontal-alignment: right; font-size: 14px; }
+    }
+}
+
+component Cell inherits Label {
+    in property <bool> heading;
+    font-size: heading ? 13px : 14px;
+    color: heading ? #a6a5a8 : #f6f5f4;
+    horizontal-alignment: right;
+}
+
+component ThreadLine inherits Rectangle {
+    in property <ThreadRow> thread;
+    in property <bool> heading;
+    height: 37px;
+    Cell { x: 0; width: parent.width * 0.235; text: root.heading ? parent.width < 700px ? "Thread · P / C" : "Thread  ·  Package / Core" : root.thread.name; heading: root.heading; horizontal-alignment: left; }
+    if !root.heading: Rectangle {
+        x: parent.width * 0.24; width: parent.width * 0.145; height: 6px; border-radius: 3px; background: #29292c;
+        Rectangle { x: 0; width: parent.width * clamp(root.thread.percent,0,100)/100; border-radius: 3px; background: #ff784a; }
+    }
+    Cell { x: parent.width * 0.39; width: parent.width * 0.08; text: root.heading ? "Load" : root.thread.load; heading: root.heading; }
+    Cell { x: parent.width * 0.48; width: parent.width * 0.15; text: root.heading ? "Frequency" : root.thread.frequency; heading: root.heading; }
+    Cell { x: parent.width * 0.64; width: parent.width * 0.13; text: root.heading ? "Temp" : root.thread.temperature; heading: root.heading; }
+    Cell { x: parent.width * 0.78; width: parent.width * 0.10; text: root.heading ? "Min" : root.thread.low; heading: root.heading; }
+    Cell { x: parent.width * 0.89; width: parent.width * 0.11; text: root.heading ? "Max" : root.thread.high; heading: root.heading; }
+}
+
+export component ThreadTable inherits Panel {
+    in property <[ThreadRow]> threads;
+    height: 56px + max(1,threads.length)*37px;
+    ThreadLine { x: 16px; y: 8px; width: parent.width - 32px; heading: true; }
+    if root.threads.length == 0: Muted { y: 45px; height: 37px; text: "Waiting for CPU counters"; horizontal-alignment: center; }
+    for item[index] in root.threads: Rectangle {
+        x: 16px; y: 45px + index * 37px; height: 37px; width: parent.width - 32px;
+        Rectangle { height: 1px; y: 0; background: #252528; }
+        ThreadLine { thread: item; }
+    }
+}

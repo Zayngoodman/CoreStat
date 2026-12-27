@@ -1,0 +1,170 @@
+import { LineEdit } from "std-widgets.slint";
+import { ActionButton, Label, Muted, Panel } from "components.slint";
+
+export global Ink {
+    pure callback paint(string) -> color;
+    pure callback valid(string) -> bool;
+    pure callback hex(color) -> string;
+}
+
+component Zone inherits Rectangle {
+    in property <int> number;
+    in property <bool> selected;
+    in property <float> brightness;
+    in-out property <string> entry;
+    callback select();
+    horizontal-stretch: 1;
+    private property <color> tint: Ink.paint(entry);
+    private property <bool> valid: Ink.valid(entry);
+    Rectangle {
+        y: 0; height: parent.height - 41px;
+        border-radius: 9px;
+        background: root.tint.with-alpha(root.selected ? 0.09 : 0.025);
+        border-width: 1px;
+        border-color: !root.valid ? #ff6759 : zone-keys.has-focus || zone-touch.has-hover ? white :
+            root.selected ? root.tint.mix(#ffffff, 0.28) : #28282c;
+        Label { x: 10px; y: 5px; height: 21px; text: "Zone " + root.number; font-size: 13px; font-weight: 600; }
+        if !root.valid: Label { x: parent.width - 89px; y: 5px; height: 21px; color: #ff9478; text: "Invalid HEX"; font-size: 12px; }
+        if root.valid && root.selected: Rectangle { x: parent.width - 18px; y: 11px; width: 8px; height: 8px; border-radius: 4px; background: root.tint; border-width: 1px; border-color: white; }
+        Rectangle {
+            x: 10px; y: 32px; width: parent.width - 17px; height: parent.height - 39px;
+            for i in 16: Rectangle {
+                x: mod(i,4)*parent.width/4; y: floor(i/4)*parent.height/4;
+                width: parent.width / 4 - 3px; height: parent.height / 4 - 3px;
+                border-radius: 3px; border-width: 1px;
+                border-color: root.tint.with-alpha(0.22 + 0.73*root.brightness/100);
+                background: root.tint.with-alpha(0.04 + 0.37*root.brightness/100);
+            }
+        }
+        accessible-role: button;
+        accessible-label: "Edit zone " + root.number;
+        accessible-action-default => { root.select(); }
+        zone-keys := FocusScope {
+            key-pressed(e) => {
+                if (e.text == Key.Return || e.text == " ") { root.select(); return accept; }
+                return reject;
+            }
+        }
+        zone-touch := TouchArea { mouse-cursor: pointer; clicked => { zone-keys.focus(); root.select(); } }
+    }
+    LineEdit {
+        x: 0; width: parent.width; height: 34px; min-width: 90px; y: parent.height - self.height;
+        text <=> root.entry; placeholder-text: "RRGGBB";
+        edited(value) => { root.select(); }
+    }
+}
+
+component Cursor inherits Rectangle {
+    width: 15px; height: 15px; border-radius: 8px;
+    border-width: 1px; border-color: #111111;
+    Rectangle { x: 1px; y: 1px; width: 13px; height: 13px; border-radius: 7px;
+        border-width: 2px; border-color: #ffffff; }
+}
+
+export component LightingEditor inherits VerticalLayout {
+    in-out property <string> a;
+    in-out property <string> b;
+    in-out property <string> c;
+    in-out property <string> d;
+    in-out property <int> zone;
+    in property <float> brightness;
+    in property <bool> writable;
+    callback apply();
+    private property <string> current: [a,b,c,d][min(zone,3)];
+    private property <bool> valid: Ink.valid(a) && Ink.valid(b) && Ink.valid(c) && Ink.valid(d);
+    private property <float> hue;
+    private property <float> sat;
+    private property <float> value;
+    private property <[string]> presets: ["ff0000","ff5a1f","ffad29","ffed56","22dd66","00e6bd","00c2ff","2458ff","7a3cff","f835b4","ffffff","000000"];
+
+    init => { root.sync(root.current); }
+    function sync(hex: string) {
+        if (Ink.valid(hex)) {
+            let hsv = Ink.paint(hex).to-hsv();
+            if (hsv.saturation > 0) { root.hue = hsv.hue; }
+            root.sat = hsv.saturation;
+            root.value = hsv.value;
+        }
+    }
+    function choose(index: int) {
+        root.zone = index;
+        root.sync(root.current);
+    }
+    function assign(hex: string) {
+        if (root.zone == 0 || root.zone == 4) { root.a = hex; }
+        if (root.zone == 1 || root.zone == 4) { root.b = hex; }
+        if (root.zone == 2 || root.zone == 4) { root.c = hex; }
+        if (root.zone == 3 || root.zone == 4) { root.d = hex; }
+    }
+    function set-sv(s: float, v: float) {
+        root.sat = clamp(s, 0, 1); root.value = clamp(v, 0, 1);
+        root.assign(Ink.hex(Colors.hsv(root.hue, root.sat, root.value)));
+    }
+    function set-hue(h: float) {
+        root.hue = clamp(h, 0, 360);
+        // Dragging the hue strip from white or black should immediately show a color.
+        root.set-sv(root.sat == 0 ? 1 : root.sat, root.value == 0 ? 1 : root.value);
+    }
+    function swatch(hex: string) { root.assign(hex); root.sync(hex); }
+
+    spacing: 12px;
+    Panel {
+        height: 180px;
+        HorizontalLayout { padding: 14px; spacing: 10px;
+            Zone { number: 1; selected: root.zone == 0 || root.zone == 4; brightness: root.brightness; entry <=> root.a; select => {root.choose(0);} }
+            Zone { number: 2; selected: root.zone == 1 || root.zone == 4; brightness: root.brightness; entry <=> root.b; select => {root.choose(1);} }
+            Zone { number: 3; selected: root.zone == 2 || root.zone == 4; brightness: root.brightness; entry <=> root.c; select => {root.choose(2);} }
+            Zone { number: 4; selected: root.zone == 3 || root.zone == 4; brightness: root.brightness; entry <=> root.d; select => {root.choose(3);} }
+        }
+    }
+    Panel {
+        height: 195px;
+        HorizontalLayout { padding: 16px; spacing: 21px;
+            VerticalLayout { spacing: 13px; horizontal-stretch: 1;
+                field := Rectangle {
+                    border-radius: 6px;
+                    background: @linear-gradient(90deg, #fff, Colors.hsv(root.hue, 1, 1));
+                    Rectangle { border-radius: 6px; background: @linear-gradient(180deg, #00000000, #000000ff); }
+                    Cursor { x: root.sat * parent.width - self.width/2; y: (1 - root.value) * parent.height - self.height/2; }
+                    TouchArea {
+                        mouse-cursor: crosshair;
+                        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.set-sv(self.mouse-x/self.width, 1 - self.mouse-y/self.height); } }
+                        moved => { if (self.pressed) {root.set-sv(self.mouse-x/self.width, 1 - self.mouse-y/self.height);} }
+                    }
+                }
+                Rectangle {
+                    height: 17px; border-radius: 8px;
+                    background: @linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+                    Cursor { x: root.hue/360 * parent.width - self.width/2; }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.set-hue(360*self.mouse-x/self.width); } }
+                        moved => { if (self.pressed) { root.set-hue(360*self.mouse-x/self.width); } }
+                    }
+                }
+            }
+            VerticalLayout { width: min(root.width * 0.49, 472px); spacing: 10px;
+                HorizontalLayout { height: 41px; spacing: 6px;
+                    Label { font-size: 17px; font-weight: 600; text: root.zone == 4 ? "All zones" : "Zone " + (root.zone + 1) + " color"; }
+                    ActionButton { label: "All zones"; centered: true; width: 113px; selected: root.zone==4; pressed => {root.choose(4);} }
+                }
+                Rectangle {
+                    for hex[i] in root.presets: Rectangle {
+                        height: (parent.height - 6px)/2; width: (parent.width - 35px)/6;
+                        x: mod(i,6)*(self.width + 7px); y: floor(i/6)*(self.height + 6px);
+                        border-radius: 7px; background: Ink.paint(hex);
+                        border-width: pick.has-hover || keys.has-focus ? 2px : 1px;
+                        border-color: pick.has-hover || keys.has-focus ? #ffffff : #ffffff30;
+                        accessible-role: button;
+                        accessible-label: "Use color " + hex;
+                        accessible-action-default => {root.swatch(hex);}
+                        keys := FocusScope {key-pressed(e) => {if (e.text == Key.Return || e.text == " ") {root.swatch(hex);return accept;} return reject;}}
+                        pick := TouchArea {mouse-cursor: pointer; clicked => {keys.focus();root.swatch(hex);} }
+                    }
+                }
+                ActionButton { height: 43px; label: root.valid ? "Set static colors" : "Enter six HEX digits per zone";
+                    centered: true; selected: root.writable && root.valid; enabled: root.writable && root.valid; pressed => {root.apply();} }
+            }
+        }
+    }
+}

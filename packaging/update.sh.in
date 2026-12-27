@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Update the single-user CoreStat 0.1.1, 0.1.2, 0.1.3 or 0.1.4 installation, or switch back to it.
+# The release process substitutes the SHA-256 of the distributed executable.
+set -euo pipefail
+umask 077
+fail() { printf 'CoreStat: %s\n' "$*" >&2; exit 1; }
+verify() {
+    local hash
+    [[ -f "$1" && ! -L "$1" ]] || return 1
+    hash=$(sha256sum < "$1") || return 1
+    [[ ${hash%% *} == "$2" ]]
+}
+
+[[ $EUID -ne 0 ]] || fail 'Run this as your desktop user, without sudo.'
+[[ $# -eq 0 || ( $# -eq 1 && $1 == --rollback ) ]] || fail 'Usage: bash update.sh [--rollback]'
+v011=4d171335d4ad45e70be7ed4e0ed2ef03956b56fd0abca079fd43ee56093c29b8
+v012=afece95a6001aef99716ca431cb2c07572430734be4aa52abfb3c88bf4e3d62d
+v013=9810526ca600638d889e4738cb03dac0d9a485056ed142ae5356d81b6ac1341c
+v014=7c118fa184513930ded922f170ad4f6363710ebdfb228ec6eda42fcc5518d00a
+new=@RELEASE_SHA256@
+base="$HOME/.local/opt/corestat"
+target="$base/corestat"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/corestat"
+backup="$state/update-0.1.5/previous"
+runtime="${XDG_RUNTIME_DIR:-/run/user/$EUID}"
+source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+[[ -d $runtime && -O $runtime && ! -L $runtime ]] || fail 'Run this inside your desktop session.'
+[[ -f $target && -O $target && ! -L $target ]] || fail "Expected the installed CoreStat at $target"
+[[ -d $base && -O $base && ! -L $base ]] || fail 'Unexpected installation directory.'
+[[ ! -L "$runtime/corestat.lock" ]] || fail 'Unexpected lock file.'
+exec 8>>"$runtime/corestat.lock"
+flock -n 8 || fail 'CoreStat is running. Choose Quit in the system tray and try again.'
+mkdir -p -- "$state"
+exec 9>>"$state/installer.lock"
+flock -n 9 || fail 'Another installation is running.'
+
+if [[ ${1:-} == --rollback ]]; then
+    if verify "$backup" "$v014"; then
+        to=$v014; version=0.1.4
+    elif verify "$backup" "$v013"; then
+        to=$v013; version=0.1.3
+    elif verify "$backup" "$v012"; then
+        to=$v012; version=0.1.2
+    elif verify "$backup" "$v011"; then
+        to=$v011; version=0.1.1
+    else
+        fail 'The previous executable is missing or has changed.'
+    fi
+    from=$new; package="$backup"
+else
+    if verify "$target" "$v014"; then
+        from=$v014
+    elif verify "$target" "$v013"; then
+        from=$v013
+    elif verify "$target" "$v012"; then
+        from=$v012
+    elif verify "$target" "$v011"; then
+        from=$v011
+    elif verify "$target" "$new"; then
+        echo 'CoreStat 0.1.5 is already installed.'
+        exit 0
+    else
+        fail 'Expected the original CoreStat 0.1.1, 0.1.2, 0.1.3 or 0.1.4. No files changed.'
+    fi
+    to=$new; package="$source_dir/corestat"; version=0.1.5
+fi
+if verify "$target" "$to"; then
+    echo "CoreStat $version is already installed."
+    exit 0
+fi
+verify "$target" "$from" || fail 'The installed build does not match this release. No files changed.'
+verify "$package" "$to" || fail 'Package or backup verification failed. No files changed.'
+
+# Stage in the destination directory so the final rename is atomic.
+pending=$(mktemp "$base/.update.XXXXXXXX")
+copy=''
+cleanup() {
+    if [[ -n $copy ]]; then rm -f -- "$copy"; fi
+    rm -f -- "$pending"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+install -m755 -- "$package" "$pending"
+verify "$pending" "$to" || fail 'Staged executable verification failed.'
+[[ "$("$pending" --version)" == "CoreStat $version" ]] || fail 'This binary cannot run on this system.'
+if [[ $version == 0.1.5 ]]; then
+    mkdir -p -- "$(dirname -- "$backup")"
+    if [[ -e "$backup" || -L "$backup" ]]; then
+        verify "$backup" "$v011" || verify "$backup" "$v012" || verify "$backup" "$v013" || verify "$backup" "$v014" || fail 'Unrecognized backup. No files changed.'
+    fi
+    if ! verify "$backup" "$from"; then
+        copy=$(mktemp "$state/update-0.1.5/.copy.XXXXXXXX")
+        install -m700 -- "$target" "$copy"
+        verify "$copy" "$from" || fail 'Could not create a verified backup.'
+        mv -fT -- "$copy" "$backup"
+    fi
+    verify "$backup" "$from" || fail 'The existing backup has changed. It has been preserved.'
+    printf 'Previous version saved at %s\n' "$backup"
+fi
+verify "$target" "$from" || fail 'The installed program changed during the update.'
+mv -fT -- "$pending" "$target"
+echo "CoreStat $version installed."
+echo 'Launcher and login preferences unchanged. Open CoreStat from the application menu.'

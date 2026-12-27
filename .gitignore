@@ -1,0 +1,9 @@
+/target/
+*.ppm
+*.log
+*.tar.gz
+*.zip
+.env
+.idea/
+.vscode/
+.DS_Store

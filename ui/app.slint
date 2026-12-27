@@ -1,0 +1,296 @@
+import { Card, Meter, ActionButton, Label, Muted, Panel, DataTable, History, Reading, Stats, ThreadRow, Group, ThreadTable, InventoryGroup } from "components.slint";
+import { Ink, LightingEditor } from "lighting.slint";
+export { Meter, Reading, Ink, Group, ThreadRow }
+export component Tray inherits SystemTrayIcon {
+    title: "CoreStat"; tooltip: "CoreStat"; icon: @image-url("../assets/corestat.svg");
+    callback action(int);
+    in property <bool> writing;
+    in property <bool> automatic;
+    clicked => {root.action(0);}
+    Menu {
+        MenuItem { title: "Show CoreStat"; activated => {root.action(0);} }
+        MenuItem { title: root.automatic ? "Disable start at login" : "Start at login"; activated => {root.action(1);} }
+        MenuItem { title: "Gaming"; enabled: root.writing; activated => {root.action(2);} }
+        MenuItem { title: "Balance"; enabled: root.writing; activated => {root.action(3);} }
+        MenuItem { title: "Silent"; enabled: root.writing; activated => {root.action(4);} }
+        MenuItem { title: "Quit"; activated => {root.action(5);} }
+    }
+}
+import { ScrollView, AboutSlint, Palette, Slider, ComboBox } from "std-widgets.slint";
+
+component Nav inherits ActionButton {
+    in property <string> name;
+    plain: true; height: 48px; label: "";
+    accessible-label: name;
+    Tooltip { text: @markdown("\{root.name}"); }
+}
+
+export component App inherits Window {
+    title: "CoreStat"; icon: @image-url("../assets/corestat.svg");
+    // Matching constraints disable resizing and the native maximize button.
+    preferred-width: 800px; min-width: 800px; max-width: 800px;
+    preferred-height: 768px; min-height: 768px; max-height: 768px;
+    changed maximized => { if (root.maximized) { root.maximized = false; } }
+    background: #0b0b0c; default-font-size: 14px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    in-out property <int> page;
+    in property <string> user;
+    in property <string> version;
+    in property <string> battery-model;
+    in property <string> battery-id;
+    out property <length> scroll-y: view.content-y;
+    in property <string> state;
+    in property <string> alert;
+    in property <bool> writing;
+    in property <bool> demo;
+    in property <[Meter]> meters;
+    in property <[Reading]> rows;
+    in property <[Reading]> stats;
+    in property <[ThreadRow]> threads;
+    in property <[Group]> groups;
+    in property <int> group-rows;
+    private property <length> page-height:
+        page == 0 ? 550px : page == 1 ? 540px : page == 2 ? 607px : page == 8 ? 490px :
+        page == 4 ? groups.length * 65px + group-rows * 36px :
+        page == 5 ? 357px + max(1,threads.length)*37px :
+        page == 6 ? 262px + (stats.length > 0 ? 103px : 0px) + max(82px,rows.length * 42px + 24px) :
+        (page == 3 ? 218px : 104px) + max(82px,rows.length * 42px + 24px);
+    in property <[float]> samples;
+    in property <string> graph-title;
+    in property <string> selected-name;
+    in property <string> page-info;
+    in property <bool> can-fan;
+    in property <bool> can-light;
+    in property <bool> can-limit;
+    in property <bool> can-profile;
+    in property <bool> limited;
+    in property <string> fan-state;
+    in property <int> device-count;
+    in property <float> battery-level;
+    in-out property <int> device-index;
+    in-out property <float> left-fan: 50;
+    in-out property <float> right-fan: 50;
+    in-out property <float> brightness: 100;
+    in-out property <float> speed: 4;
+    in-out property <int> effect;
+    in-out property <int> direction;
+    in-out property <string> zone-a: "ff0000";
+    in-out property <string> zone-b: "00ff00";
+    in-out property <string> zone-c: "0000ff";
+    in-out property <string> zone-d: "ffffff";
+    in-out property <int> zone;
+    private property <bool> colors-valid: Ink.valid(zone-a) && Ink.valid(zone-b) && Ink.valid(zone-c) && Ink.valid(zone-d);
+    callback command(string,int);
+    private property <string> heat: root.meters[0].level < 0 ? "Unavailable" :
+        root.meters[0].level >= 90 ? "●  Hot" : root.meters[0].level >= 75 ? "●  Warm" : "●  Normal";
+    private property <length> rail: 70px;
+    private property <[string]> titles: [user == "" ? "Welcome back" : "Welcome back, " + user,"Fan control","Keyboard lighting","Battery","Hardware","CPU monitor","GPU monitor","Storage health","About CoreStat"];
+    private property <[string]> subtitles: ["How is your laptop running today?","Monitor both fans and choose how their speed is set.","Select a zone or All zones, then pick a color or enter HEX.","Check current charge, battery health and charging limit.","Components detected on this system.","Load per thread and temperature per physical core.","Device activity and available engine counters.","Physical drives and SMART readings.","Linux desktop monitor and optional Acer Nitro controls."];
+    function go(to:int) {root.page = to; root.device-index = 0; view.content-y = 0px;}
+    Rectangle {
+        x: 0; y: 0; width: root.rail; height: root.height; background: #0e0e0f;
+        Rectangle { x: parent.width - 1px; width: 1px; background: #242426; }
+        Image { y: 23px; width: 43px; height: 42px;
+            source: @image-url("../assets/corestat.svg"); }
+        VerticalLayout {
+            x: 12px; width: parent.width - 24px; y: 99px; spacing: 6px; height: 264px;
+            Nav { name: "Home"; glyph: @image-url("../assets/home.svg"); selected: root.page==0; pressed => {root.go(0);} }
+            Nav { name: "Fans"; glyph: @image-url("../assets/fan.svg"); selected: root.page==1; pressed => {root.go(1);} }
+            Nav { name: "Keyboard"; glyph: @image-url("../assets/key.svg"); selected: root.page==2; pressed => {root.go(2);} }
+            Nav { name: "Battery"; glyph: @image-url("../assets/battery.svg"); selected: root.page==3; pressed => {root.go(3);} }
+            Nav { name: "Hardware"; glyph: @image-url("../assets/cpu.svg"); selected: root.page>=4 && root.page<8; pressed => {root.go(4);} }
+        }
+        Nav { x: 12px; width: parent.width - 24px; y: parent.height - 120px; name: "About"; glyph: @image-url("../assets/info.svg"); selected: root.page==8; pressed => {root.go(8);} }
+        ActionButton { x: 12px; width: parent.width - 24px; height: 44px; y: parent.height - 65px; plain: true;
+            label: ""; accessible-label: "Quit CoreStat"; glyph: @image-url("../assets/quit.svg");
+            Tooltip { text: @markdown("Quit CoreStat"); }
+            pressed => {root.command("quit",0);}
+        }
+    }
+    VerticalLayout {
+        x: root.rail; width: root.width - root.rail; height: root.height;
+        padding-left: 16px; padding-right: 16px; padding-top: 22px; padding-bottom: 17px; spacing: 14px;
+        HorizontalLayout { height: 66px; spacing: 14px;
+            VerticalLayout {
+                Label { text: root.titles[root.page]; font-weight: 600; font-size: 31px; height: 40px; }
+                Muted { text: root.subtitles[root.page]; font-size: 15px; }
+            }
+            if root.page>=5 && root.page<8: ActionButton { width: 134px; height: 42px; label: "←   Hardware"; centered: true; pressed => {root.go(4);} }
+            Rectangle { width: 158px; height: 36px; border-radius: 18px; background: #171718; border-color: #2b2b2d; border-width: 1px;
+                Rectangle { x: 16px; width: 7px; height: 7px; border-radius: 4px; background: root.writing ? #90dbb4 : #ff794c; }
+                Label { x: 31px; text: root.demo ? "Demo data" : root.writing ? "Controls on" : "Read only"; font-size: 14px; }
+            }
+        }
+        if root.page==4: HorizontalLayout { spacing: 14px; height: 64px;
+            ActionButton {label: "CPU monitor"; glyph: @image-url("../assets/cpu.svg"); pressed=>{root.go(5);}}
+            ActionButton {label: "GPU monitor"; glyph: @image-url("../assets/pc.svg"); pressed=>{root.go(6);}}
+            ActionButton {label: "Storage health"; glyph: @image-url("../assets/ssd.svg"); pressed=>{root.go(7);}}
+        }
+        if root.page==4: Muted { text: root.page-info; height: 26px; }
+        // Keep the scrollbar in the right margin, outside the clickable cards.
+        body := Rectangle {
+            vertical-stretch: 1;
+            view := ScrollView {
+                x: 0; y: 0; height: body.height;
+                width: body.width + (root.page-height > body.height ? 14px : 0px);
+                content-width: self.visible-width;
+                horizontal-scrollbar-policy: always-off;
+                content-height: max(view.visible-height, root.page-height);
+                if root.page==0: VerticalLayout {
+                    x: 0; y: 0; width: body.width; height: view.content-height; spacing: 14px;
+                    HorizontalLayout { spacing: 14px; vertical-stretch: 1;
+                        VerticalLayout { spacing: 14px;
+                            HorizontalLayout { spacing: 14px;
+                                Card { title: "Processor"; glyph: @image-url("../assets/cpu.svg"); data: root.meters[0]; status: root.heat; open => {root.go(5);} }
+                                Card { title: "Graphics card"; glyph: @image-url("../assets/pc.svg"); data: root.meters[1]; open => {root.go(6);} }
+                            }
+                            HorizontalLayout { spacing: 14px;
+                                Card { title: "RAM"; glyph: @image-url("../assets/ram.svg"); data: root.meters[2]; open => {root.go(4);} }
+                                Card { title: "Storage"; glyph: @image-url("../assets/ssd.svg"); data: root.meters[3]; open => {root.go(7);} }
+                            }
+                        }
+                    }
+                    HorizontalLayout {height: 32px;
+                        Label { text: "Quick profiles"; font-weight: 550; font-size: 18px; }
+                        Muted { text: root.state; horizontal-alignment: right; }
+                    }
+                    HorizontalLayout { spacing: 14px; height: 78px;
+                        ActionButton { label: "Gaming"; hint: "Performance · Smart Curve"; glyph: @image-url("../assets/gamepad.svg"); enabled: root.can-profile; pressed => {root.command("profile",0);} }
+                        ActionButton { label: "Balance"; hint: "Balanced · Auto"; glyph: @image-url("../assets/mix.svg"); enabled: root.can-profile; pressed => {root.command("profile",1);} }
+                        ActionButton { label: "Silent"; hint: "Power saver · Lights off"; glyph: @image-url("../assets/moon.svg"); enabled: root.can-profile; pressed => {root.command("profile",2);} }
+                    }
+                }
+                if root.page==1: VerticalLayout {
+                    x: 0; y: 0; width: body.width; height: view.content-height; spacing: 14px;
+                    HorizontalLayout {spacing: 14px;
+                        Card {title: "CPU fan"; glyph: @image-url("../assets/fan.svg"); data: root.meters[4]; open => {root.go(5);} }
+                        Card {title: "GPU fan"; glyph: @image-url("../assets/fan.svg"); data: root.meters[5]; open => {root.go(6);} }
+                    }
+                    Label { text: root.fan-state; height: 26px; font-size: 17px; }
+                    HorizontalLayout { spacing: 12px; height: 64px;
+                        for text[index] in ["Auto","Max","Custom","Smart Curve"]: ActionButton {
+                            label: text; centered: true; enabled: root.can-fan;
+                            hint: ["Laptop decides","Full speed","Use sliders","Follows temperature"][index];
+                            pressed => {root.command("fan",index);}
+                        }
+                    }
+                    HorizontalLayout { spacing: 14px; height: 190px;
+                        Panel { horizontal-stretch: 1;
+                            VerticalLayout { padding: 20px; spacing: 7px;
+                                Label { text: "Custom speed"; font-size: 18px; font-weight: 550; }
+                                Label { text: "CPU    " + round(root.left-fan) + "%"; }
+                                Slider { minimum: 30; maximum: 100; step: 1; value <=> root.left-fan; }
+                                Label { text: "GPU    " + round(root.right-fan) + "%"; }
+                                Slider { minimum: 30; maximum: 100; step: 1; value <=> root.right-fan; }
+                            }
+                        }
+                        Panel { horizontal-stretch: 1;
+                            VerticalLayout { padding: 20px; spacing: 9px;
+                                Label { text: "Smart Curve"; font-size: 18px; font-weight: 550; height: 24px; }
+                                Rectangle {
+                                    for i in 3: Rectangle { height: 1px; background: #29292c; y: i * parent.height / 2; }
+                                    Path { width: parent.width; height: parent.height; stroke: #ff794c; stroke-width: 3px; viewbox-width: self.width/1px; viewbox-height: self.height/1px;
+                                        property <float> w: self.width/1px; property <float> h: self.height/1px;
+                                        MoveTo { x: 1; y: h*0.74; }
+                                        LineTo { x: w*0.2; y: h*0.74; }
+                                        LineTo { x: w*0.4; y: h*0.59; }
+                                        LineTo { x: w*0.6; y: h*0.44; }
+                                        LineTo { x: w*0.76; y: h*0.24; }
+                                        LineTo { x: w*0.9; y: h*0.04; }
+                                        LineTo { x: w - 1; y: h*0.04; } }
+                                }
+                                Muted { text: "50°  /  30%      60°  /  45%      70°  /  60%      78°  /  80%      85°  /  100%"; height: 22px; font-size: 13px; }
+                            }
+                        }
+                    }
+                }
+                if root.page==2: VerticalLayout {
+                    x: 0; y: 0; width: body.width; height: 607px; spacing: 12px;
+                    LightingEditor {
+                        height: 387px; zone <=> root.zone;
+                        a <=> root.zone-a; b <=> root.zone-b; c <=> root.zone-c; d <=> root.zone-d;
+                        brightness: root.brightness; writable: root.can-light;
+                        apply => {root.command("light",0);}
+                    }
+                    HorizontalLayout {spacing: 16px;
+                        Panel {horizontal-stretch: 1;
+                            VerticalLayout {padding: 14px; spacing: 9px;
+                                Label { text: "Animation effect"; font-size: 18px;}
+                                ComboBox {model: ["Breathing","Wave","Rainbow","Neon","Shift","Zoom"]; current-index <=> root.effect;}
+                                ComboBox {model: ["Right to left","Left to right"]; current-index <=> root.direction;}
+                                ActionButton { label: "Start animation"; glyph: @image-url("../assets/play.svg"); enabled: root.can-light && root.colors-valid; pressed => {root.command("light",root.effect+1);} }
+                            }
+                        }
+                        Panel {horizontal-stretch: 1;
+                            VerticalLayout {padding: 14px; spacing: 6px;
+                                Label { text: "Brightness   " + round(root.brightness) + "%"; }
+                                Slider { minimum: 0; maximum: 100; step: 1; value <=> root.brightness; }
+                                Label { text: "Animation speed   " + round(root.speed) + " / 9"; }
+                                Slider { minimum: 1; maximum: 9; step: 1; value <=> root.speed; }
+                                ActionButton {label: "Apply settings"; centered: true; enabled: root.can-light && root.colors-valid; pressed => {root.command("light",-1);} }
+                            }
+                        }
+                    }
+                }
+                if root.page==8: Panel {
+                    x: 0; y: 0; width: body.width; height: 490px;
+                    Image { y: 39px; width: 226px; height: 52px; source: @image-url("../assets/wordmark.svg"); }
+                    Label { y: 108px; width: parent.width; height: 25px; horizontal-alignment: center; text: "Version " + root.version + "  /  Linux"; font-size: 16px; }
+                    Muted { y: 144px; width: parent.width; height: 26px; horizontal-alignment: center; text: "Rust  ·  Slint  ·  Linuwu-Sense integration"; }
+                    Label { y: 202px; height: 23px; width: parent.width; text: "Developer profile"; horizontal-alignment: center; font-weight: 550; }
+                    ActionButton {
+                        x: (parent.width - self.width) / 2; y: 240px; width: 296px; height: 72px;
+                        label: "GitHub"; hint: "@Zayngoodman"; external: true; glyph: @image-url("../assets/code.svg");
+                        pressed => { Platform.open-url("https://github.com/Zayngoodman"); }
+                    }
+                    Rectangle { x: 44px; y: 338px; width: parent.width - 88px; height: 1px; background: #2b2b2d; }
+                    AboutSlint { x: (parent.width - self.width)/2; y: 352px; width: 254px; height: 124px; }
+                }
+                if root.page>=3 && root.page<8: VerticalLayout {
+                    x: 0; y: 0; width: body.width; height: view.content-height; spacing: 14px; alignment: start;
+                    if root.page==3 || root.page>=6: HorizontalLayout { height: 50px; spacing: 12px;
+                        if root.page==3 && root.device-count>0: HorizontalLayout {
+                            spacing: 20px; horizontal-stretch: 1;
+                            VerticalLayout {
+                                Muted { text: "Battery model"; font-size: 13px; height: 20px; }
+                                Label { text: root.battery-model; font-size: 19px; font-weight: 550; }
+                            }
+                            Rectangle { width: 1px; background: #29292c; }
+                            VerticalLayout { width: 150px;
+                                Muted { text: "Linux device ID"; font-size: 13px; height: 20px; }
+                                Label { text: root.battery-id; font-size: 19px; font-weight: 550; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        if root.page!=3 || root.device-count==0: Label { text: root.selected-name; font-size: 20px; font-weight: 550; }
+                        if root.device-count>1: ActionButton { label: "Previous"; centered: true; width: 118px; pressed => {view.content-y=0px;root.device-index=mod(root.device-index+root.device-count - 1,root.device-count);} }
+                        if root.device-count>1: ActionButton { label: "Next"; centered: true; width: 96px; pressed => {view.content-y=0px;root.device-index=mod(root.device-index+1,root.device-count);} }
+                    }
+                    if root.page==3: Panel {
+                        height: 100px;
+                        HorizontalLayout {padding: 22px; spacing: 24px;
+                            Rectangle { background: #1b1b1e; height: 56px; border-radius: 11px; clip: true;
+                                Rectangle { x: 0; width: clamp(root.battery-level,0,100)*parent.width/100; border-radius: 11px; background: @linear-gradient(90deg,#b74225,#fb7648);}
+                                if root.limited: Rectangle { x: parent.width*0.8 - 1px; y: 5px; height: parent.height - 10px; width: 2px; background: #f6f5f4; }
+                                Label { text: root.battery-level < 0 ? "Unavailable" : round(root.battery-level) + "%"; horizontal-alignment: center; font-weight: 650; }
+                            }
+                            ActionButton { width: 244px; height: 56px; centered: true; enabled: root.can-limit && root.device-count>0; selected: root.limited; label: root.limited ? "Disable 80% limit" : "Enable 80% limit"; pressed => {root.command("limit",root.limited ? 0 : 1);} }
+                        }
+                    }
+                    if (root.page==5 || root.page==6) && root.stats.length > 0: Stats { items: root.stats; }
+                    if root.page==5 || root.page==6: History {samples: root.samples; heading: root.graph-title;}
+                    if root.page!=4: Muted { text: root.page-info; height: 26px; }
+                    if root.page==4: VerticalLayout {
+                        height: max(0px, root.group-rows * 36px + root.groups.length * 65px - 14px);
+                        spacing: 14px;
+                        for item in root.groups: InventoryGroup { group: item; }
+                    }
+                    if root.page==5: ThreadTable { threads: root.threads; }
+                    if root.page!=4 && root.page!=5: DataTable { rows: root.rows; }
+                }
+            }
+        }
+        Muted { height: 26px; font-size: 13px; color: root.alert=="" ? #95959d : #ff9a73;
+            text: root.alert!="" ? root.alert : root.demo ? "Preview  /  Simulated data. Device writes are disabled." : !root.writing ? "Read only  ·  Quit CoreStat, then choose Start with controls from the app launcher." : "Hardware controls enabled  /  Quit to restore automatic fan control."; }
+    }
+}

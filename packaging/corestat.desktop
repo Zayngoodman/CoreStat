@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CoreStat
+GenericName=System Monitor
+Comment=Inspect CPU, graphics, storage, battery and cooling
+Exec=corestat --read-only
+Icon=corestat
+Terminal=false
+Categories=System;Monitor;
+Keywords=Monitor;Battery;Fan;Thermal;GPU;CPU;
+StartupNotify=true
