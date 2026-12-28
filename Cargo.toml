@@ -4,6 +4,9 @@ version = "0.1.5"
 edition = "2024"
 rust-version = "1.95"
 description = "Linux system monitor and optional Acer Nitro controls for the desktop"
+license = "GPL-3.0-only"
+repository = "https://github.com/Zayngoodman/CoreStat"
+readme = "README.md"
 publish = false
 
 [dependencies]
