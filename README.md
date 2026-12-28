@@ -1,65 +1,79 @@
-# CoreStat
+<h1 align="center">CoreStat</h1>
+<p align="center">Linux system monitoring and optional hardware controls for Acer Nitro laptops</p>
 
-CoreStat is a Linux desktop monitor written in Rust and Slint. It reads Linux sensor data, displays per-CPU and per-GPU activity, and offers optional controls for supported Acer Nitro laptops. The desktop starts in **read-only mode**. The reference configuration is a Nitro AN515-55 with Intel and NVIDIA graphics on Fedora KDE Plasma.
+<p align="center">
+  <a href="https://github.com/Zayngoodman/CoreStat/releases/tag/v0.1.5"><img alt="Pre-release v0.1.5" src="https://img.shields.io/badge/pre--release-v0.1.5-f57846?style=flat-square"></a>
+  <a href="https://github.com/Zayngoodman/CoreStat/actions/workflows/ci.yml"><img alt="Linux desktop CI" src="https://github.com/Zayngoodman/CoreStat/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86__64-35363a?style=flat-square">
+  <img alt="Rust and Slint" src="https://img.shields.io/badge/Rust-Slint-35363a?style=flat-square">
+</p>
 
-![CoreStat Home with synthetic readings](docs/home.png)
+<p align="center">
+  <a href="https://github.com/Zayngoodman/CoreStat/releases/download/v0.1.5/CoreStat-0.1.5-Linux-x86_64.tar.gz"><strong>Download for Linux x86-64</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="https://github.com/Zayngoodman/CoreStat/issues">Report an issue</a>
+</p>
 
-The gamepad selects the Gaming profile when controls are enabled. The door with an outward arrow at the bottom of the sidebar quits CoreStat. In the compact sidebar, hover over it to see **Quit CoreStat**.
+<p align="center">
+  <img src="docs/home.png" width="660" alt="CoreStat dashboard with CPU and GPU temperature gauges, memory use, storage and quick profiles">
+  <br><sub>Dashboard in demo mode · All screenshots use simulated readings.</sub>
+</p>
 
-## Updating an existing per-user installation
+CoreStat opens in **read-only mode**. Check temperatures, fan speeds and memory usage at a glance, then open a card to inspect individual CPU threads, graphics adapters or drive health. On compatible Acer Nitro laptops, you can also adjust the fans, four-zone keyboard lighting and charging limit.
 
-The 0.1.5 Linux x86-64 archive includes the compiled program, a version-specific updater, this source tree and dependency notices. Choose **Quit** from the tray before running `bash update.sh` in the extracted directory. The updater verifies the original release, saves the previous executable under the XDG state directory, and replaces only the binary in `~/.local/opt/corestat`. To restore the previously installed 0.1.1, 0.1.2, 0.1.3 or 0.1.4 build, quit the app and run `bash update.sh --rollback`. Both actions preserve the desktop launcher and the login preference. The previous 0.1.1 installer is specific to that release.
+## Why I started CoreStat
 
-## Try the prebuilt application
+I wanted one place on Linux to monitor my Acer Nitro’s temperatures, adjust both fans, and customize the keyboard lighting. I’m sharing CoreStat because other Linux users with similar laptops may be looking for the same controls.
 
-If you have the Linux x86-64 archive, extract it, open a terminal in the extracted folder and run one command at a time.
+**How AI was used:** Claude and ChatGPT generated the code. I chose the features, tested them on my own laptop, and used what I learned from those tests to guide revisions. I don’t present CoreStat as a portfolio piece demonstrating my independent coding skills.
+
+## Quick start
+
+Download the [prebuilt archive](https://github.com/Zayngoodman/CoreStat/releases/download/v0.1.5/CoreStat-0.1.5-Linux-x86_64.tar.gz) from the [v0.1.5 pre-release](https://github.com/Zayngoodman/CoreStat/releases/tag/v0.1.5). Choose the file whose name begins with **CoreStat-0.1.5-Linux**. The automatic source archives require a build.
+
+Extract the archive in your file manager. Open a terminal inside the extracted **CoreStat-0.1.5** folder and run the following command as your desktop user.
 
 ```sh
 ./corestat --read-only
 ```
 
-Quit CoreStat before trying a different mode. Closing the window can leave the app in the system tray. Use **Quit CoreStat** in the sidebar or **Quit** in the tray. A second launch requests the existing window and retains the current mode.
+- **First run** — The binary runs directly from the extracted folder. Rust is only needed to build from source.
+- **Preview** — Use `./corestat --demo` to explore the UI with sample data.
+- **Existing installation** — The bundled `update.sh` is for [upgrading earlier releases](#updating-an-existing-per-user-installation).
+- **Hardware controls** — Read [Before enabling controls](#before-enabling-controls) before using `--enable-controls`. Supported Acer controls require Linuwu-Sense and appropriate device permissions.
 
-| Command | Purpose |
+Closing the window may leave CoreStat running in the tray. Choose **Quit** before changing modes. Opening a second copy brings the existing window forward.
+
+## Compatibility
+
+| Component | Details |
 | --- | --- |
-| `./corestat --demo` | Browse synthetic data without polling hardware. The preview is labeled. |
-| `./corestat --diagnostics` | Print a short read-only inventory in the terminal and exit. |
-| `./corestat --read-only --smartctl` | Also request SMART readings using the installed smartctl command, if permitted. |
-| `./corestat --tray` | Start hidden when a compatible KDE tray host is detected. |
-| `./corestat --enable-controls` | Opt into hardware writes for this run only. Review the control checklist first. |
-| `./corestat --enable-controls --restore-curve` | Read the old NitroPanel curve preference and attempt Smart Curve if it was enabled and sensor checks pass. This can immediately change fan speeds. |
+| Prebuilt binary | Linux x86-64, glibc 2.39 or later, Wayland or X11, private XDG runtime directory |
+| Reference laptop | Acer Nitro AN515-55, Intel Core i7-10750H, NVIDIA GeForce GTX 1660 Ti |
+| Reference desktop | Fedora Linux 45, KDE Plasma |
+| Window | Fixed 800 × 768 logical pixels plus desktop decorations |
 
-Desktop sessions need a normal user account, a private XDG runtime directory and a Wayland or X11 display. The prebuilt binary targets x86-64 Linux with glibc 2.39 or newer. Build from source if your system libraries differ. Do not run the GUI with sudo.
+Available readings vary by device, driver and permissions. The reference configuration is the system used for hands-on testing. Other models may expose fewer sensors or controls.
 
-## Resolving a controller lock
+## Screenshots
 
-Close the current Rust window with **Quit CoreStat** in its sidebar. Run `./corestat --check-lock` from the new release directory. The check does not modify the file. The Python panel can be hidden while its tray icon and background process are still running.
+Click a screenshot to see the full-size image.
 
-| Result | Action |
+| CPU threads and temperatures | NVIDIA telemetry |
 | --- | --- |
-| Free | Close any other fan utilities. Review the control checklist and launch `./corestat --enable-controls` if ready. |
-| Busy: Python lock | Try `./corestat --show-legacy` to request the original window, then choose **Quit** from its tray menu. Run the check again. |
-| Busy: CoreStat guard | Quit the other CoreStat instance from its sidebar or tray. Wait a few seconds and check again. |
-| Busy: system lock or unverified | Stay read-only. Check the reported PID and KDE Autostart. Do not remove a live lock or force-stop the watchdog. |
-| Stale | Once other controllers are closed, `./corestat --enable-controls` will revalidate the record and reuse the existing file under an exclusive lock. |
+| [![CPU monitor](docs/cpu.png)](docs/cpu.png) | [![GPU monitor](docs/gpu.png)](docs/gpu.png) |
+| **Battery health and charge limit** | **Four-zone keyboard lighting** |
+| [![Battery](docs/battery.png)](docs/battery.png) | [![Keyboard color picker](docs/keyboard.png)](docs/keyboard.png) |
 
-Lock recovery is limited to a local, regular file owned by the current user, a recognized Python or CoreStat record, a missing PID and a free native file lock. A reused PID or conflicting identity leaves the controls disabled. CoreStat rechecks the record and inode before claiming it. It never signals the process to terminate or forcibly removes the old application's lock. A normal guard exit releases its own lock. The legacy launcher and login entries are preserved.
+<details>
+<summary>Hardware inventory, Intel engine activity and About</summary>
 
-## Build on Fedora
+| Hardware | Intel graphics | About |
+| --- | --- | --- |
+| ![Inventory](docs/hardware.png) | ![Visible client activity](docs/engines.png) | ![About](docs/about.png) |
 
-The source project uses the stable Rust toolchain, Cargo, a C linker and Fontconfig development files. Slint 1.19.1 is pinned in the manifest. The code uses the Winit backend and the software renderer. Existing installations of Rust through rustup can be reused.
-
-```sh
-sudo dnf install gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel wayland-devel libX11-devel
-rustc --version
-cargo --version
-cargo build --locked --release
-./target/release/corestat --read-only
-```
-
-If Rust is missing, install a current stable toolchain with [rustup](https://rustup.rs/) before the Cargo commands. The Rust version must satisfy the manifest and locked dependencies. Cargo downloads the locked dependencies on the first build. Limit parallel compilation with `CARGO_BUILD_JOBS=2` on memory-constrained machines.
-
-The app has three direct runtime crates. Slint draws the interface, serde_json parses SMART and D-Bus replies, and rustix provides safe Linux operations for filesystem capacity, device permissions, process IDs and the suspend-aware clock. slint-build compiles the UI. Cargo also resolves transitive dependencies. The app has no Python or PySide6 runtime dependency.
+</details>
 
 ## Feature map
 
@@ -77,36 +91,23 @@ The app has three direct runtime crates. Slint draws the interface, serde_json p
 
 Click a Home card or use Hardware to reach the detailed monitors. Hover over a sidebar icon to show its name. CPU and GPU graphs retain up to 60 samples. Host metrics target one second, power and battery five seconds, and drive health one minute. Slow queries run off the UI thread. Unsupported values appear as a dash or an explanatory state.
 
-### Editing keyboard lighting
+<details>
+<summary>How to edit keyboard lighting</summary>
 
-![Four-zone color editor with demo data](docs/keyboard.png)
+Select a keyboard zone or **All zones** and then choose a swatch or drag the hue strip and the saturation/value field. The four HEX fields also accept six digits with an optional leading #. Editing one field targets that zone. The editor changes only the preview until you apply a setting. To send a fixed color scheme use **Set static colors**. A read-only or demo session allows previewing colors only. See the control checklist below to enable device actions.
 
-Select a keyboard zone or **All zones** and then choose a swatch or drag the hue strip and the saturation/value field. The four HEX fields also accept six digits with an optional leading #. Editing one field targets that zone. The editor changes only the preview until you apply a setting. To send a fixed color scheme use **Set static colors**. A read-only or demo session allows previewing colors only. After quitting a read-only session, choose **Start with controls** from the installed launcher to enable supported device actions.
+</details>
 
-### Compact layout and monitors
+<details>
+<summary>How to interpret readings</summary>
 
-The content area is fixed at 800 × 768 logical pixels. Allow additional space for window decorations and desktop scaling. Resizing and maximizing are disabled. All four gauges and three profile actions fit on Home. The Hardware shortcuts remain visible while the device list scrolls. Its scrollbar sits in the right margin.
-
-The Home greeting uses the current Linux account from USER, then LOGNAME. If both are unavailable it tries the hostname and finally uses a plain greeting. The name is resolved locally at startup. Demo mode uses Alex. Select the GitHub card in About to open the developer’s profile in your default browser.
-
-The inventory shows only categories present on the system. CoreStat sets the Linux application ID to `corestat-rust` to match the installed launcher.
-
-| Battery | Hardware inventory | About |
-| --- | --- | --- |
-| ![Battery](docs/battery.png) | ![Inventory](docs/hardware.png) | ![About](docs/about.png) |
-
-| CPU monitor | GPU monitor | Visible client activity |
-| --- | --- | --- |
-| ![CPU](docs/cpu.png) | ![GPU](docs/gpu.png) | ![Intel](docs/engines.png) |
-
-### How to interpret the readings
-
-- **Battery model** comes from the power supply's model_name field. **Linux device ID** is the name assigned by Linux under /sys/class/power_supply, such as BAT1. A missing model is displayed as Unavailable.
 - Battery health uses full capacity divided by positive design capacity in matching units. The current charge level and the charging threshold have separate displays.
 - The home card reports space on the filesystem containing your home folder. Open Storage health for physical device data. NVMe endurance consumed can exceed 100%. It is a vendor estimate. SATA wear fields vary by manufacturer.
 - CPU load is calculated from differences between consecutive Linux counters. Threads sharing a physical core may show the same temperature. Frequency is reported by the CPU frequency policy. Missing topology is left unknown.
 - Intel engine counters describe readable DRM clients. Concurrent clients may sum above 100%. The render chart is capped at 100%. NVIDIA readings are device-level metrics. Individual CUDA-core usage is unavailable. The app skips NVIDIA polling while the PCI runtime state reports suspension.
 - The 7000 RPM fan scale is a display reference inherited from the Python version. The numeric reading comes from the tachometer. The 90 °C cutoff and curve are inherited application settings, not a hardware safety rating.
+
+</details>
 
 ## Optional integrations
 
@@ -142,6 +143,51 @@ The guard requests firmware Auto on loss of the control pipe or ten seconds with
 
 A rejected power request stops dependent steps. Later failures report partial application. The app restores Auto on a normal exit from active fan control and stops software RGB animation. Battery limits, power mode and static colors can persist. Restore the settings you want before switching back.
 
+## Launch options
+
+| Command | Purpose |
+| --- | --- |
+| `./corestat --demo` | Browse synthetic data without polling hardware. The preview is labeled. |
+| `./corestat --diagnostics` | Print a short read-only inventory in the terminal and exit. |
+| `./corestat --read-only --smartctl` | Also request SMART readings using the installed smartctl command, if permitted. |
+| `./corestat --tray` | Start hidden when a compatible KDE tray host is detected. |
+| `./corestat --enable-controls` | Opt into hardware writes for this run only. Review the control checklist first. |
+| `./corestat --enable-controls --restore-curve` | Read the old NitroPanel curve preference and attempt Smart Curve if it was enabled and sensor checks pass. This can immediately change fan speeds. |
+
+## Updating an existing per-user installation
+
+The 0.1.5 Linux x86-64 archive includes the compiled program, a version-specific updater, this source tree and dependency notices. Choose **Quit** from the tray before running `bash update.sh` in the extracted directory. The updater verifies the original release, saves the previous executable under the XDG state directory, and replaces only the binary in `~/.local/opt/corestat`. To restore the previously installed 0.1.1, 0.1.2, 0.1.3 or 0.1.4 build, quit the app and run `bash update.sh --rollback`. Both actions preserve the desktop launcher and the login preference. The previous 0.1.1 installer is specific to that release.
+
+## Resolving a controller lock
+
+Close the current Rust window with **Quit CoreStat** in its sidebar. Run `./corestat --check-lock` from the new release directory. The check does not modify the file. The Python panel can be hidden while its tray icon and background process are still running.
+
+| Result | Action |
+| --- | --- |
+| Free | Close any other fan utilities. Review the control checklist and launch `./corestat --enable-controls` if ready. |
+| Busy: Python lock | Try `./corestat --show-legacy` to request the original window, then choose **Quit** from its tray menu. Run the check again. |
+| Busy: CoreStat guard | Quit the other CoreStat instance from its sidebar or tray. Wait a few seconds and check again. |
+| Busy: system lock or unverified | Stay read-only. Check the reported PID and KDE Autostart. Do not remove a live lock or force-stop the watchdog. |
+| Stale | Once other controllers are closed, `./corestat --enable-controls` will revalidate the record and reuse the existing file under an exclusive lock. |
+
+Lock recovery is limited to a local, regular file owned by the current user, a recognized Python or CoreStat record, a missing PID and a free native file lock. A reused PID or conflicting identity leaves the controls disabled. CoreStat rechecks the record and inode before claiming it. It never signals the process to terminate or forcibly removes the old application's lock. A normal guard exit releases its own lock. The legacy launcher and login entries are preserved.
+
+## Build on Fedora
+
+The source project uses the stable Rust toolchain, Cargo, a C linker and Fontconfig development files. Slint 1.19.1 is pinned in the manifest. The code uses the Winit backend and the software renderer. Existing installations of Rust through rustup can be reused.
+
+```sh
+sudo dnf install gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel wayland-devel libX11-devel
+rustc --version
+cargo --version
+cargo build --locked --release
+./target/release/corestat --read-only
+```
+
+If Rust is missing, install a current stable toolchain with [rustup](https://rustup.rs/) before the Cargo commands. The Rust version must satisfy the manifest and locked dependencies. Cargo downloads the locked dependencies on the first build. Limit parallel compilation with `CARGO_BUILD_JOBS=2` on memory-constrained machines.
+
+The app has three direct runtime crates. Slint draws the interface, serde_json parses SMART and D-Bus replies, and rustix provides safe Linux operations for filesystem capacity, device permissions, process IDs and the suspend-aware clock. slint-build compiles the UI. Cargo also resolves transitive dependencies. The app has no Python or PySide6 runtime dependency.
+
 ## Desktop integration and rollback
 
 A template is included at `packaging/corestat.desktop`. If you want an app launcher, install the binary on your desktop session's PATH and the icon under your user icon theme. Use a separate launcher filename to keep the original panel intact.
@@ -166,4 +212,10 @@ cargo build --locked --release
 
 The tests use fake device writes and a headless Slint renderer. To capture PPM images, create an empty directory and set `CORESTAT_PREVIEW_DIR` to its path when running the tests. See [verification notes](docs/verification.md) for what still needs a physical laptop. All screenshots in this repository use synthetic readings.
 
-This repository includes the original CoreStat branding and the Rust port. No project license has been selected. The owner should choose redistribution terms and review original asset rights before publishing. Third-party projects retain their own notices. The UI includes the Slint attribution widget under About. See [dependency information](docs/dependencies.md).
+## Feedback
+
+[Open an issue](https://github.com/Zayngoodman/CoreStat/issues) with your CoreStat version, laptop model, Linux distribution, kernel version and steps to reproduce the problem. Review logs and screenshots for personal information before posting.
+
+## License and credits
+
+CoreStat is maintained by [Zayngoodman](https://github.com/Zayngoodman). No project license has been selected yet. Third-party components retain their own licenses. See the [dependency inventory](docs/dependencies.md) and the Slint attribution in About.
