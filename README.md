@@ -6,6 +6,7 @@
   <a href="https://github.com/Zayngoodman/CoreStat/actions/workflows/ci.yml"><img alt="Linux desktop CI" src="https://github.com/Zayngoodman/CoreStat/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86__64-35363a?style=flat-square">
   <img alt="Rust and Slint" src="https://img.shields.io/badge/Rust-Slint-35363a?style=flat-square">
+  <a href="LICENSE"><img alt="License GPL v3.0" src="https://img.shields.io/badge/License-GPLv3-f57846?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -22,11 +23,37 @@
 
 CoreStat opens in **read-only mode**. Check temperatures, fan speeds and memory usage at a glance, then open a card to inspect individual CPU threads, graphics adapters or drive health. On compatible Acer Nitro laptops, you can also adjust the fans, four-zone keyboard lighting and charging limit.
 
-## Why I started CoreStat
+## Project Purpose & AI Disclosure
 
-I wanted one place on Linux to monitor my Acer Nitro’s temperatures, adjust both fans, and customize the keyboard lighting. I’m sharing CoreStat because other Linux users with similar laptops may be looking for the same controls.
+CoreStat was created to address my personal need for a Linux
+application that allows me to monitor my laptop's hardware,
+control fan speeds, and customize keyboard lighting.
 
-**How AI was used:** Claude and ChatGPT generated the code. I chose the features, tested them on my own laptop, and used what I learned from those tests to guide revisions. I don’t present CoreStat as a portfolio piece demonstrating my independent coding skills.
+I decided to share this project publicly in the hope that it
+may help other Linux users who face similar challenges,
+particularly those using Acer Nitro laptops.
+
+### AI-Assisted Development
+
+The source code of this project was generated using
+Anthropic's Claude and OpenAI's ChatGPT.
+
+My contributions include:
+
+- Identifying problems and defining software requirements.
+- Determining features and functionality.
+- Directing the visual design and user experience.
+- Testing the application on physical hardware.
+- Identifying bugs and evaluating application behavior.
+- Guiding revisions and improvements.
+- Managing the repository and software releases.
+
+This project is not intended to serve as a demonstration
+of my independent programming abilities or as a personal
+programming portfolio.
+
+Its primary purpose is to provide a practical solution
+and contribute something useful to the Linux community.
 
 ## Quick start
 
@@ -209,13 +236,50 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --all-targets
 cargo build --locked --release
 ```
-
+linux
 The tests use fake device writes and a headless Slint renderer. To capture PPM images, create an empty directory and set `CORESTAT_PREVIEW_DIR` to its path when running the tests. See [verification notes](docs/verification.md) for what still needs a physical laptop. All screenshots in this repository use synthetic readings.
 
 ## Feedback
 
 [Open an issue](https://github.com/Zayngoodman/CoreStat/issues) with your CoreStat version, laptop model, Linux distribution, kernel version and steps to reproduce the problem. Review logs and screenshots for personal information before posting.
+## License
 
-## License and credits
+CoreStat is distributed under the
+[GNU General Public License v3.0](LICENSE)
+(GPL-3.0-only), to the extent that the respective
+rights holders are entitled to license the material.
 
-CoreStat is maintained by [Zayngoodman](https://github.com/Zayngoodman). No project license has been selected yet. Third-party components retain their own licenses. See the [dependency inventory](docs/dependencies.md) and the Slint attribution in About.
+You are free to use, study, modify, and redistribute
+this software under the terms of the license.
+
+Third-party libraries, dependencies, and external
+components remain subject to their respective licenses.
+
+No exclusive ownership is claimed over AI-generated
+material that is not eligible for copyright protection.
+
+## Disclaimer
+
+This software is provided without warranty of any kind.
+
+Hardware compatibility and functionality may vary
+depending on the device model, operating system,
+kernel version, and installed drivers.
+
+Users should verify hardware compatibility before
+enabling hardware controls.
+
+CoreStat is an independent community project and is
+not affiliated with or endorsed by Acer Inc.
+
+## Credits
+
+- **Project Creator & Maintainer:** [Zayngoodman](https://github.com/Zayngoodman)
+- **AI Code Generation:** Claude and ChatGPT
+- **Programming Language:** Rust
+- **UI Framework:** [Slint](https://slint.dev/)
+- **Hardware Integration:** [Linuwu-Sense](https://github.com/0x7375646F/Linuwu-Sense)
+
+Special thanks to the open-source community for
+providing the tools and resources that made this
+project possible.
